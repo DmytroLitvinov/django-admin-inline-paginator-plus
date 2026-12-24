@@ -28,5 +28,5 @@ settings.TEMPLATES = [
     },
 ]
 
-settings.STATIC_URL = '/'
+settings.STATIC_URL = '/static/'
 django.setup()
