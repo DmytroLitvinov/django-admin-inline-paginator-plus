@@ -14,6 +14,29 @@
     url.search = ""
     evt.detail.path = url.href
   });
+
+  // Django initializes inlines only once, on page load, so repeat it for the swapped-in content
+  document.body.addEventListener('htmx:load', function(evt) {
+    if (evt.target.id !== "{{ inline_admin_formset.formset.prefix }}-group-wrapper-js") return
+    const $ = django.jQuery
+    const $group = $(evt.target).find(".js-inline-admin-formset")
+    const { inlineType, inlineFormset } = $group.data()
+
+    if ($.fn.djangoAdminSelect2) {
+      $group.find(".admin-autocomplete").not("[name*=__prefix__]").djangoAdminSelect2()
+    }
+    if (window.DateTimeShortcuts) {
+      $(".datetimeshortcuts").remove()
+      DateTimeShortcuts.init()
+    }
+    if (inlineType === "stacked") {
+      const selector = inlineFormset.name + "-group .inline-related"
+      $(selector).stackedFormset(selector, inlineFormset.options)
+    } else {
+      const selector = inlineFormset.name + "-group .tabular.inline-related tbody:first > tr.form-row"
+      $(selector).tabularFormset(selector, inlineFormset.options)
+    }
+  });
 </script>
 
 {% block content %}
