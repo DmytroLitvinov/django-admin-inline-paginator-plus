@@ -14,5 +14,10 @@ class TestKeepExpandedInline(unittest.TestCase):
         self.assertIn('const wrapperId = "state_set-group-wrapper-js"', html)
         self.assertIn("addEventListener('htmx:beforeSwap'", html)
 
+    def test_collapsible_fieldsets_of_rows_are_not_matched(self):
+        html = self.render()
+        self.assertIn('> .inline-group > fieldset > details', html)
+        self.assertNotIn('} fieldset > details', html)
+
     def test_expanded_on_load_when_page_is_in_url(self):
         self.assertIn('.has("state_page")', self.render(htmx_enabled=False))

@@ -15,3 +15,9 @@ class TestReinitInline(unittest.TestCase):
         self.assertIn('evt.target.id !== "state_set-group-wrapper-js"', html)
         self.assertIn('.stackedFormset(', html)
         self.assertIn('.tabularFormset(', html)
+        self.assertIn('SelectFilter.init(', html)
+        self.assertIn('.prepopulate(', html)
+
+    def test_page_is_reloaded_on_browser_back(self):
+        self.assertIn('"refreshOnHistoryMiss": true', self.render())
+        self.assertNotIn('refreshOnHistoryMiss', self.render(htmx_enabled=False))
