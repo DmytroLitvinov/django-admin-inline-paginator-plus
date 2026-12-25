@@ -3,6 +3,27 @@
 {% endif %}
 
 <script>
+  // Keep a collapsible inline (Django 5.1+) expanded when its page changes
+  (function() {
+    const wrapperId = "{{ inline_admin_formset.formset.prefix }}-group-wrapper-js"
+    const getDetails = () => document.querySelector(`#${wrapperId} fieldset > details`)
+    let isOpen = false
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const details = getDetails()
+      if (details && new URLSearchParams(window.location.search).has("{{ inline_admin_formset.formset.pagination_key|escapejs }}")) {
+        details.open = true
+      }
+    })
+    document.body.addEventListener('htmx:beforeSwap', function(evt) {
+      if (evt.detail.target.id === wrapperId) isOpen = Boolean(getDetails()?.open)
+    })
+    document.body.addEventListener('htmx:load', function(evt) {
+      const details = evt.target.id === wrapperId && getDetails()
+      if (details) details.open = isOpen
+    })
+  })();
+
   document.body.addEventListener('htmx:configRequest', function(evt) {
     if (!evt.target.classList.contains("pagination-plus-{{ inline_admin_formset.formset.prefix }}")) return
     let url = new URL(window.location.href)
