@@ -3,6 +3,7 @@ from typing import Optional
 from django.contrib.admin import StackedInline, TabularInline
 from django.contrib.admin.views.main import ChangeList
 from django.contrib.contenttypes.admin import GenericTabularInline
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import QuerySet
 from django.http import HttpRequest
@@ -62,7 +63,26 @@ class PaginationFormSetBase:
         self.page = self.get_page(self.paginator, page_num)
         self.cl = InlineChangeList(self.request, page_num, self.paginator)
 
+    def get_submitted_pks(self) -> list:
+        pk_field = self.model._meta.pk
+        to_python = self._get_to_python(pk_field)
+        pks = []
+        for i in range(min(self.initial_form_count(), self.total_form_count())):
+            try:
+                pk = to_python(self.data.get(f'{self.add_prefix(i)}-{pk_field.name}'))
+            except ValidationError:
+                continue
+            if pk is not None:
+                pks.append(pk)
+        return pks
+
     def mount_queryset(self):
+        if self.is_bound:
+            # Objects could have moved to another page since the form was rendered,
+            # so look for the submitted ones instead of the current page.
+            self._queryset = self.queryset.filter(pk__in=self.get_submitted_pks())
+            return
+
         if self.cl.show_all:
             self._queryset = self.queryset
 
