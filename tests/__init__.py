@@ -8,9 +8,13 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 settings.configure()
 
+settings.DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
+settings.DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
 settings.INSTALLED_APPS = [
     # Django apps
     'django.contrib.admin',
+    'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.staticfiles',
     # Third part apps
@@ -28,5 +32,5 @@ settings.TEMPLATES = [
     },
 ]
 
-settings.STATIC_URL = '/'
+settings.STATIC_URL = '/static/'
 django.setup()

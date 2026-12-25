@@ -1,8 +1,35 @@
+{% load static %}
 {% if inline_admin_formset.formset.htmx_enabled %}
-<script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js" integrity="sha256-4gndpcgjVHnzFm3vx3UOHbzVpcGAi3eS/C5nM3aPtEc=" crossorigin="anonymous"></script>
+{# Reload the page on browser "Back": htmx would restore a saved HTML copy, in which Django's inline scripts don't work #}
+<meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+<script src="{% static 'django_admin_inline_paginator_plus/htmx.min.js' %}"></script>
 {% endif %}
 
 <script>
+  // Keep a collapsible inline (Django 5.1+) expanded when its page changes
+  (function() {
+    const wrapperId = "{{ inline_admin_formset.formset.prefix }}-group-wrapper-js"
+    // Only the inline itself, not collapsible fieldsets inside stacked rows
+    const getDetails = () => document.querySelector(
+      `#${wrapperId} > .inline-group > fieldset > details, #${wrapperId} > .inline-group > .tabular > fieldset > details`
+    )
+    let isOpen = false
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const details = getDetails()
+      if (details && new URLSearchParams(window.location.search).has("{{ inline_admin_formset.formset.pagination_key|escapejs }}")) {
+        details.open = true
+      }
+    })
+    document.body.addEventListener('htmx:beforeSwap', function(evt) {
+      if (evt.detail.target.id === wrapperId) isOpen = Boolean(getDetails()?.open)
+    })
+    document.body.addEventListener('htmx:load', function(evt) {
+      const details = evt.target.id === wrapperId && getDetails()
+      if (details) details.open = isOpen
+    })
+  })();
+
   document.body.addEventListener('htmx:configRequest', function(evt) {
     if (!evt.target.classList.contains("pagination-plus-{{ inline_admin_formset.formset.prefix }}")) return
     let url = new URL(window.location.href)
@@ -13,6 +40,43 @@
     })
     url.search = ""
     evt.detail.path = url.href
+  });
+
+  // Django initializes inlines only once, on page load, so repeat it for the swapped-in content
+  document.body.addEventListener('htmx:load', function(evt) {
+    if (evt.target.id !== "{{ inline_admin_formset.formset.prefix }}-group-wrapper-js") return
+    const $ = django.jQuery
+    const $group = $(evt.target).find(".js-inline-admin-formset")
+    const { inlineType, inlineFormset } = $group.data()
+
+    if ($.fn.djangoAdminSelect2) {
+      $group.find(".admin-autocomplete").not("[name*=__prefix__]").djangoAdminSelect2()
+    }
+    if (window.SelectFilter) {
+      $group.find("select.selectfilter, select.selectfilterstacked").each(function() {
+        SelectFilter.init(this.id, this.dataset.fieldName, parseInt(this.dataset.isStacked, 10))
+      })
+    }
+    // New rows are cloned from the empty form, so it has to know about prepopulated fields
+    const prepopulatedFields = $("#django-admin-prepopulated-fields-constants").data("prepopulatedFields") || []
+    prepopulatedFields.forEach(function(field) {
+      const $input = $group.find(field.id)
+      if (!$input.length) return
+      $group.find(`.empty-form .field-${field.name}`).addClass("prepopulated_field")
+      $input.data("dependency_list", field.dependency_list)
+        .prepopulate(field.dependency_ids, field.maxLength, field.allowUnicode)
+    })
+    if (window.DateTimeShortcuts) {
+      $(".datetimeshortcuts").remove()
+      DateTimeShortcuts.init()
+    }
+    if (inlineType === "stacked") {
+      const selector = inlineFormset.name + "-group .inline-related"
+      $(selector).stackedFormset(selector, inlineFormset.options)
+    } else {
+      const selector = inlineFormset.name + "-group .tabular.inline-related tbody:first > tr.form-row"
+      $(selector).tabularFormset(selector, inlineFormset.options)
+    }
   });
 </script>
 
